@@ -11,9 +11,31 @@ PROOFREAD_SYSTEM = (
     "Do not rewrite the text, or insert any additional text, except if it is necessary to correct the text."
 )
 
-class ProofreadSkill(MLXModel):
-    def __init__(self, model_path: str, **kwargs):
-        super().__init__(model_path, system_prompt=PROOFREAD_SYSTEM, **kwargs)
+
+class Skill:
+    system_prompt: str = ""
+
+    def __init__(self, model: MLXModel, system_prompt: str | None = None):
+        self.model = model
+        if system_prompt is not None:
+            self.system_prompt = system_prompt
+
+    @property
+    def max_input_size(self) -> int:
+        return self.model.max_input_size
+
+    def can_process_prompt(self, user_prompt: str) -> bool:
+        return self.model.can_process_prompt(user_prompt, system_prompt=self.system_prompt)
+
+    def generate(self, prompt: str, verbose: bool = False) -> str:
+        return self.model.generate(prompt, system_prompt=self.system_prompt, verbose=verbose)
+
+    def stream(self, prompt: str):
+        yield from self.model.stream(prompt, system_prompt=self.system_prompt)
+
+
+class ProofreadSkill(Skill):
+    system_prompt = PROOFREAD_SYSTEM
 
     def _format_payload(self, response: str, changes: list[dict[str, object]]) -> str:
         return json.dumps(
@@ -38,8 +60,8 @@ class ProofreadSkill(MLXModel):
         escaped = json.dumps(text)[1:-1]
         return escaped[emitted_len:], len(escaped)
 
-    def generate(self, prompt: str, verbose: bool = False):
-        response = super().generate(prompt, verbose)
+    def generate(self, prompt: str, verbose: bool = False) -> str:
+        response = self.model.generate(prompt, system_prompt=self.system_prompt, verbose=verbose)
         changes = proofread_changes(prompt, response)
         return self._format_payload(response, changes)
 
@@ -48,7 +70,7 @@ class ProofreadSkill(MLXModel):
 
         response_parts: list[str] = []
         escaped_len = 0
-        for chunk in super().stream(prompt):
+        for chunk in self.model.stream(prompt, system_prompt=self.system_prompt):
             response_parts.append(chunk.text)
             delta, escaped_len = self._escaped_json_string_delta(
                 "".join(response_parts), escaped_len
@@ -60,6 +82,7 @@ class ProofreadSkill(MLXModel):
         changes = proofread_changes(prompt, response)
         yield SimpleNamespace(text=self._json_suffix(changes))
 
-SKILLS: dict[str, type[MLXModel]] = {
+
+SKILLS: dict[str, type[Skill]] = {
     "proofread": ProofreadSkill,
 }

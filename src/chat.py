@@ -22,7 +22,7 @@ from prompt_toolkit.styles import Style
 from prompt_toolkit.widgets import Box, TextArea
 
 if TYPE_CHECKING:
-    from model import MLXModel
+    from skills import Skill
 
 QUIT_WORDS = frozenset({"quit", "exit"})
 ROUNDED = "╭", "╮", "╰", "╯", "─", "│"
@@ -204,8 +204,8 @@ class FeedScrollPane(ScrollablePane):
 
 
 class ChatUI:
-    def __init__(self, model: "MLXModel"):
-        self.model = model
+    def __init__(self, skill: "Skill"):
+        self.skill = skill
         self._generating = False
         self._reply_parts: list[str] | None = None
         self._pinned_bottom = True
@@ -316,10 +316,10 @@ class ChatUI:
         if not text or text.lower() in QUIT_WORDS:
             self.app.exit()
             return
-        if not self.model.can_process_prompt(text):
+        if not self.skill.can_process_prompt(text):
             self._reply_parts = None
             self._append_output(
-                f"[error]Prompt too long (max {self.model.max_input_size} tokens)."
+                f"[error]Prompt too long (max {self.skill.max_input_size} tokens)."
             )
             return
         self.input.buffer.reset()
@@ -356,7 +356,7 @@ class ChatUI:
 
     def _generate(self, prompt: str) -> None:
         try:
-            for chunk in self.model.stream(prompt):
+            for chunk in self.skill.stream(prompt):
                 self._append_output(chunk.text)
         except Exception as exc:
             self._append_output(f"[error]{exc}")
@@ -416,13 +416,14 @@ def _check_layout() -> None:
 
 def _check_skills() -> None:
     text = (Path(__file__).parent / "skills.py").read_text()
-    assert "class ProofreadSkill(MLXModel):" in text
+    assert "class ProofreadSkill(Skill):" in text
+    assert "def __init__(self, model: MLXModel, system_prompt:" in text
     assert '"proofread": ProofreadSkill' in text
 
 
 def main() -> None:
     from model import MLXModel
-    from skills import SKILLS
+    from skills import SKILLS, Skill
 
     parser = argparse.ArgumentParser(
         description="Chat with a local MLX model. Each message is stateless (no history)."
@@ -432,7 +433,7 @@ def main() -> None:
         default=".models/mlx-community--Qwen2.5-0.5B-Instruct-4bit",
         help="Path to a downloaded MLX model directory",
     )
-    parser.add_argument("--skill", choices=sorted(SKILLS), help="Skill to run (subclass of MLXModel)")
+    parser.add_argument("--skill", choices=sorted(SKILLS), help="Skill to run")
     parser.add_argument("--system", default="", help="System prompt (plain chat only, ignored with --skill)")
     args = parser.parse_args()
 
@@ -441,13 +442,14 @@ def main() -> None:
         sys.exit(f"Model not found: {model_path}")
 
     print(f"Loading {model_path}...", flush=True)
+    model = MLXModel(str(model_path))
     if args.skill:
-        model = SKILLS[args.skill](str(model_path))
+        skill = SKILLS[args.skill](model)
         welcome = f"Ready ({args.skill}). Each message is independent — no chat history is kept.\n"
     else:
-        model = MLXModel(str(model_path), system_prompt=args.system)
+        skill = Skill(model, system_prompt=args.system)
         welcome = "Ready. Each message is independent — no chat history is kept.\n"
-    ChatUI(model).run(welcome)
+    ChatUI(skill).run(welcome)
 
 
 if __name__ == "__main__":

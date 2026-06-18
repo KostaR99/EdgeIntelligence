@@ -11,7 +11,6 @@ class MLXModel:
         max_context_size: int = DEFAULT_MAX_CONTEXT_SIZE,
         max_input_size: int = DEFAULT_MAX_INPUT_SIZE,
         max_output_size: int = DEFAULT_MAX_OUTPUT_SIZE,
-        system_prompt: str = "",
     ):
         if max_input_size > max_context_size:
             raise ValueError(
@@ -36,12 +35,11 @@ class MLXModel:
         self.max_context_size = max_context_size
         self.max_input_size = max_input_size
         self.max_output_size = max_output_size
-        self.system_prompt = system_prompt
 
-    def _build_prompt(self, user_prompt: str):
+    def _build_prompt(self, user_prompt: str, system_prompt: str = ""):
         messages = [{"role": "user", "content": user_prompt}]
-        if self.system_prompt:
-            messages.insert(0, {"role": "system", "content": self.system_prompt})
+        if system_prompt:
+            messages.insert(0, {"role": "system", "content": system_prompt})
         return self._tokenizer.apply_chat_template(
             messages,
             tokenize=False,
@@ -49,22 +47,22 @@ class MLXModel:
             enable_thinking=False,
         )
 
-    def can_process_prompt(self, user_prompt: str):
-        return len(self._tokenizer.encode(self._build_prompt(user_prompt))) <= self.max_input_size
+    def can_process_prompt(self, user_prompt: str, system_prompt: str = ""):
+        return len(self._tokenizer.encode(self._build_prompt(user_prompt, system_prompt))) <= self.max_input_size
 
-    def generate(self, prompt: str, verbose: bool = False):
+    def generate(self, prompt: str, system_prompt: str = "", verbose: bool = False):
         return generate(
             self._model,
             self._tokenizer,
-            self._build_prompt(prompt),
+            self._build_prompt(prompt, system_prompt),
             max_tokens=self.max_output_size,
             verbose=verbose,
         )
 
-    def stream(self, prompt: str):
+    def stream(self, prompt: str, system_prompt: str = ""):
         yield from stream_generate(
             self._model,
             self._tokenizer,
-            self._build_prompt(prompt),
+            self._build_prompt(prompt, system_prompt),
             max_tokens=self.max_output_size,
         )
