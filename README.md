@@ -68,5 +68,7 @@ python3 src/chat.py --skill proofread
 ```bash
 python3 src/chat.py --check-layout
 python3 src/chat.py --check-skills
-python3 -m py_compile src/chat.py src/model.py src/model_downloader.py src/skills.py
+python3 -m py_compile src/chat.py src/model.py src/model_downloader.py src/skills.py src/proofread_diff.py src/proofread_classifier.py
+python3 src/proofread_classifier.py
+python3 src/proofread_diff.py
 ```

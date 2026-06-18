@@ -17,6 +17,7 @@ from prompt_toolkit.layout import Layout
 from prompt_toolkit.layout.containers import HSplit, VSplit, VerticalAlign, Window
 from prompt_toolkit.layout.controls import FormattedTextControl
 from prompt_toolkit.layout.scrollable_pane import ScrollablePane
+from prompt_toolkit.mouse_events import MouseEvent, MouseEventType
 from prompt_toolkit.styles import Style
 from prompt_toolkit.widgets import Box, TextArea
 
@@ -159,21 +160,71 @@ def _box_fragments(title: str, text, border_style: str) -> list[tuple[str, str]]
     return fragments
 
 
+class FeedScrollPane(ScrollablePane):
+    """ScrollablePane with mouse-wheel support (not built into prompt_toolkit)."""
+
+    def __init__(self, content, *, on_scroll, **kwargs):
+        super().__init__(content, **kwargs)
+        self._on_scroll = on_scroll
+
+    def write_to_screen(
+        self,
+        screen,
+        mouse_handlers,
+        write_position,
+        parent_style,
+        erase_bg,
+        z_index,
+    ) -> None:
+        super().write_to_screen(
+            screen,
+            mouse_handlers,
+            write_position,
+            parent_style,
+            erase_bg,
+            z_index,
+        )
+
+        def mouse_handler(event: MouseEvent):
+            if event.event_type == MouseEventType.SCROLL_DOWN:
+                self._on_scroll(3)
+                return None
+            if event.event_type == MouseEventType.SCROLL_UP:
+                self._on_scroll(-3)
+                return None
+            return NotImplemented
+
+        mouse_handlers.set_mouse_handler_for_range(
+            write_position.xpos,
+            write_position.xpos + write_position.width,
+            write_position.ypos,
+            write_position.ypos + write_position.height,
+            mouse_handler,
+        )
+
+
 class ChatUI:
     def __init__(self, model: "MLXModel"):
         self.model = model
         self._generating = False
         self._reply_parts: list[str] | None = None
+        self._pinned_bottom = True
 
         self.feed = HSplit([], align=VerticalAlign.TOP)
-        self.scroll = ScrollablePane(self.feed, height=D(weight=1))
+        self.scroll = FeedScrollPane(
+            self.feed,
+            height=D(weight=1),
+            on_scroll=self._scroll_by,
+        )
 
         self.input = _prompt_line(focus_on_click=True)
         self.input.control.key_bindings = self._input_key_bindings()
         self.hint = Window(
             height=D.exact(1),
             dont_extend_height=True,
-            content=FormattedTextControl(text="  Enter send · quit / exit stop"),
+            content=FormattedTextControl(
+                text="  Enter send · PgUp/PgDn scroll · quit / exit stop"
+            ),
             style="class:hint",
         )
         self.input_frame = rounded_frame(
@@ -186,6 +237,7 @@ class ChatUI:
             key_bindings=self._key_bindings(),
             style=STYLE,
             full_screen=True,
+            mouse_support=True,
         )
 
     def _on_ui(self, fn) -> None:
@@ -195,17 +247,34 @@ class ChatUI:
         else:
             call_soon_threadsafe(fn, loop=loop)
 
-    def _scroll_end(self) -> None:
+    def _scroll_metrics(self) -> tuple[int, int]:
         size = self.app.output.get_size()
-        visible_height = max(1, size.rows - (1 + INPUT_BORDER_ROWS) - 1)
-        content_height = self.feed.preferred_height(
-            max(1, size.columns - 1),
-            self.scroll.max_available_height,
-        ).preferred or 0
-        self.scroll.vertical_scroll = max(
-            0,
-            min(content_height, self.scroll.max_available_height) - visible_height,
+        columns = max(1, size.columns - 1)
+        if self.scroll.show_scrollbar():
+            columns -= 1
+        content_height = (
+            self.feed.preferred_height(columns, self.scroll.max_available_height).preferred
+            or 0
         )
+        visible_height = max(1, size.rows - (1 + INPUT_BORDER_ROWS) - 1)
+        return content_height, visible_height
+
+    def _max_scroll(self) -> int:
+        content_height, visible_height = self._scroll_metrics()
+        return max(0, content_height - visible_height)
+
+    def _apply_scroll(self, position: int) -> None:
+        max_scroll = self._max_scroll()
+        self.scroll.vertical_scroll = max(0, min(max_scroll, position))
+        self._pinned_bottom = self.scroll.vertical_scroll >= max_scroll
+        self.app.invalidate()
+
+    def _scroll_by(self, delta: int) -> None:
+        self._apply_scroll(self.scroll.vertical_scroll + delta)
+
+    def _scroll_end(self) -> None:
+        if self._pinned_bottom:
+            self._apply_scroll(self._max_scroll())
 
     def _input_key_bindings(self) -> KeyBindings:
         kb = KeyBindings()
@@ -227,6 +296,16 @@ class ChatUI:
         @kb.add("c-c", eager=True)
         def _quit(event):
             event.app.exit()
+
+        @kb.add("pageup", eager=True)
+        def _page_up(_event):
+            _, visible = self._scroll_metrics()
+            self._scroll_by(-visible)
+
+        @kb.add("pagedown", eager=True)
+        def _page_down(_event):
+            _, visible = self._scroll_metrics()
+            self._scroll_by(visible)
 
         return kb
 
