@@ -2,6 +2,8 @@
 
 Local terminal chat for MLX language models.
 
+![Chat interface](images/chat_interface.png)
+
 ## What it does
 
 - Downloads Hugging Face models into `.models/`.
