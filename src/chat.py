@@ -39,7 +39,6 @@ STYLE = Style.from_dict(
     }
 )
 
-
 def rounded_frame(
     body,
     *,
@@ -78,7 +77,6 @@ def rounded_frame(
         style=style,
     )
 
-
 def _prompt_line(text: str = "", *, read_only: bool = False, focus_on_click: bool = False) -> TextArea:
     return TextArea(
         text=text,
@@ -90,7 +88,6 @@ def _prompt_line(text: str = "", *, read_only: bool = False, focus_on_click: boo
         focus_on_click=focus_on_click,
     )
 
-
 def _output_window(title: str, text, border_style: str) -> Window:
     return Window(
         content=FormattedTextControl(lambda: _box_fragments(title, text, border_style)),
@@ -99,10 +96,8 @@ def _output_window(title: str, text, border_style: str) -> Window:
         style="class:output",
     )
 
-
 def _framed_message(title: str, text, border_style: str = "user-border") -> Window:
     return _output_window(title, text, border_style)
-
 
 def _plain_output(text) -> Window:
     return Window(
@@ -112,7 +107,6 @@ def _plain_output(text) -> Window:
         style="class:output",
     )
 
-
 def _box_width() -> int:
     app = get_app_or_none()
     return max(8, (app.output.get_size().columns - 1) if app else 80)
@@ -121,7 +115,6 @@ def _box_width() -> int:
 def _value(text) -> str:
     return str(text() if callable(text) else text)
 
-
 def _wrapped_lines(text, width: int) -> list[str]:
     lines = _value(text).splitlines() or [""]
     return [
@@ -129,7 +122,6 @@ def _wrapped_lines(text, width: int) -> list[str]:
         for line in lines
         for part in (wrap(line, width=width, replace_whitespace=False) or [""])
     ]
-
 
 def _box_fragments(title: str, text, border_style: str) -> list[tuple[str, str]]:
     width = _box_width()
@@ -158,7 +150,6 @@ def _box_fragments(title: str, text, border_style: str) -> list[tuple[str, str]]
         )
     fragments.append((border, bottom))
     return fragments
-
 
 class FeedScrollPane(ScrollablePane):
     """ScrollablePane with mouse-wheel support (not built into prompt_toolkit)."""
@@ -201,7 +192,6 @@ class FeedScrollPane(ScrollablePane):
             write_position.ypos + write_position.height,
             mouse_handler,
         )
-
 
 class ChatUI:
     def __init__(self, skill: "Skill"):
@@ -373,7 +363,6 @@ class ChatUI:
         self._focus_input()
         self.app.run()
 
-
 def _check_layout() -> None:
     def rendered_line(window: Window, line: int = 0) -> str:
         return "".join(
@@ -413,13 +402,11 @@ def _check_layout() -> None:
     assert "first" in rendered_line(first, 2)
     assert "second" in rendered_line(second, 2)
 
-
 def _check_skills() -> None:
     text = (Path(__file__).parent / "skills.py").read_text()
     assert "class ProofreadSkill(Skill):" in text
     assert "def __init__(self, model: MLXModel, system_prompt:" in text
     assert '"proofread": ProofreadSkill' in text
-
 
 def main() -> None:
     from model import MLXModel
@@ -450,7 +437,6 @@ def main() -> None:
         skill = Skill(model, system_prompt=args.system)
         welcome = "Ready. Each message is independent — no chat history is kept.\n"
     ChatUI(skill).run(welcome)
-
 
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "--check-layout":

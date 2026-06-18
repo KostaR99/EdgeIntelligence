@@ -53,16 +53,13 @@ PREPOSITIONS = frozenset(
 _PUNCT = set(string.punctuation)
 _SPELLING_RATIO = 0.8
 
-
 def _sort_classes(classes: list[str]) -> list[str]:
     order = {label: index for index, label in enumerate(CLASS_PRIORITY)}
     return sorted(classes, key=order.__getitem__)
 
-
 def union_classes(*class_lists: list[str]) -> list[str]:
     merged = {class_label for classes in class_lists for class_label in classes}
     return list(merged)
-
 
 def _split_token(token: str) -> tuple[str, str, str]:
     if not token:
@@ -75,11 +72,9 @@ def _split_token(token: str) -> tuple[str, str, str]:
         end -= 1
     return token[:start], token[start:end], token[end:]
 
-
 def _is_preposition(token: str) -> bool:
     _, body, _ = _split_token(token)
     return body.casefold() in PREPOSITIONS
-
 
 def _non_empty_tokens(source: str, target: str) -> list[str]:
     tokens: list[str] = []
@@ -88,11 +83,9 @@ def _non_empty_tokens(source: str, target: str) -> list[str]:
             tokens.extend(text.split())
     return tokens
 
-
 def _is_preposition_only_change(source: str, target: str) -> bool:
     tokens = _non_empty_tokens(source, target)
     return bool(tokens) and all(_is_preposition(token) for token in tokens)
-
 
 def _is_spelling_similar(source_body: str, target_body: str) -> bool:
     if not source_body or not target_body:
@@ -103,7 +96,6 @@ def _is_spelling_similar(source_body: str, target_body: str) -> bool:
         None, source_body.casefold(), target_body.casefold()
     ).ratio()
     return ratio >= _SPELLING_RATIO
-
 
 def _classify_replace(source: str, target: str) -> list[str]:
     src_prefix, src_body, src_suffix = _split_token(source)
@@ -128,7 +120,6 @@ def _classify_replace(source: str, target: str) -> list[str]:
     if not classes:
         return [GRAMMAR]
     return _sort_classes(classes)
-
 
 def classify_change(source: str, target: str, change_type: str) -> list[str]:
     if _is_preposition_only_change(source, target):

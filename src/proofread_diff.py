@@ -2,14 +2,12 @@ import difflib
 
 from proofread_classifier import classify_change, union_classes
 
-
 def _join_text(left: str, right: str) -> str:
     if not left:
         return right
     if not right:
         return left
     return f"{left} {right}"
-
 
 def _merged_change_type(source: str, target: str) -> str:
     if source and target:
@@ -18,10 +16,8 @@ def _merged_change_type(source: str, target: str) -> str:
         return "insert"
     return "delete"
 
-
 def _are_consecutive(left: dict[str, object], right: dict[str, object]) -> bool:
     return left["end_index"] == right["start_index"]
-
 
 def _merge_two(
     left: dict[str, object], right: dict[str, object]
@@ -39,7 +35,6 @@ def _merge_two(
         ),
     }
 
-
 def _merge_consecutive_changes(
     changes: list[dict[str, object]],
 ) -> list[dict[str, object]]:
@@ -53,7 +48,6 @@ def _merge_consecutive_changes(
         else:
             merged.append(dict(change))
     return merged
-
 
 def proofread_changes(source: str, target: str) -> list[dict[str, object]]:
     source_tokens = source.split()

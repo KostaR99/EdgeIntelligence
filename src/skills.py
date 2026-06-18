@@ -11,7 +11,6 @@ PROOFREAD_SYSTEM = (
     "Do not rewrite the text, or insert any additional text, except if it is necessary to correct the text."
 )
 
-
 class Skill:
     system_prompt: str = ""
 
@@ -32,7 +31,6 @@ class Skill:
 
     def stream(self, prompt: str):
         yield from self.model.stream(prompt, system_prompt=self.system_prompt)
-
 
 class ProofreadSkill(Skill):
     system_prompt = PROOFREAD_SYSTEM
@@ -81,7 +79,6 @@ class ProofreadSkill(Skill):
         response = "".join(response_parts)
         changes = proofread_changes(prompt, response)
         yield SimpleNamespace(text=self._json_suffix(changes))
-
 
 SKILLS: dict[str, type[Skill]] = {
     "proofread": ProofreadSkill,
