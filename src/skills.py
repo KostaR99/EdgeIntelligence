@@ -9,6 +9,7 @@ PROOFREAD_SYSTEM = (
     "Your task is to proofread the given text and return only the corrected version of that text. "
     "Do not include any commentary or explanation in your response. "
     "Do not rewrite the text, or insert any additional text, except if it is necessary to correct the text."
+    "Ignore links, file paths, code blocks, or other non-text content."
 )
 
 class Skill:
